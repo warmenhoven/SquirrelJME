@@ -72,6 +72,58 @@ SJME_NVM_MLE_FUNCTION_DECL(equals)
 	return sjme_error_notImplemented(0);
 }
 
+SJME_NVM_MLE_FUNCTION_DECL(libraryPath)
+{
+	sjme_errorCode error;
+	sjme_jbracketJarPackage jarPackage;
+	sjme_jstring string;
+	sjme_cchar buf[SJME_MAX_FILE_NAME];
+	
+	/* Grab arguments. */
+	jarPackage = (sjme_jbracketJarPackage)argV[0].v.l;
+	
+	/* Check */
+	if (!sjme_nvm_isAR(jarPackage,
+		SJME_NVM_STRUCT_BRACKET_JAR_PACKAGE_INSTANCE))
+		return SJME_ERROR_MLE_CALL;
+	
+	/* Has this already been determined? */
+	string = (sjme_jstring)sjme_atomic_g(sjme_jobject, &jarPackage->name);
+	if (string != NULL)
+	{
+		argR->t = SJME_JAVA_TYPE_ID_OBJECT;
+		argR->v.l = SJME_AS_JOBJECT(string);
+		return SJME_ERROR_NONE;
+	}
+	
+	/* Get the Jar path or name of the Jar. */
+	memset(&buf, 0, sizeof(buf));
+	if (sjme_error_is(error = sjme_nvm_rom_libraryPath(
+		jarPackage->library, buf, SJME_MAX_FILE_NAME)))
+		return sjme_error_vmError(inFrame, error);
+	buf[SJME_MAX_FILE_NAME - 1] = '\0';
+	
+	/* Make a string from it. */
+	string = NULL;
+	if (sjme_error_is(error = sjme_nvm_task_threadStringValueOfUtf(
+		SJME_F_T(inFrame), &string, SJME_JNI_TRUE, buf)))
+		return sjme_error_vmError(inFrame, error);
+	
+	/* Cache for later. */
+	if (sjme_atomic_cs(sjme_jobject, &jarPackage->name,
+		NULL, (sjme_jobject)string))
+	{
+		if (sjme_error_is(error = sjme_nvm_instance_countUp(
+			SJME_AS_JOBJECT(string))))
+			return sjme_error_vmError(inFrame, error);
+	}
+	
+	/* Return the string. */
+	argR->t = SJME_JAVA_TYPE_ID_OBJECT;
+	argR->v.l = SJME_AS_JOBJECT(string);
+	return SJME_ERROR_NONE;
+}
+
 SJME_NVM_MLE_FUNCTION_DECL(openResourcePipe)
 {
 	sjme_errorCode error;
@@ -252,9 +304,11 @@ SJME_NVM_MLE_SHELF_DECLARE(JarPackageShelf) =
 	SJME_NVM_MLE_DEFINE(libraryId,
 		SJME_MD(),
 		SJME_MP()),
+#endif
 	SJME_NVM_MLE_DEFINE(libraryPath,
-		SJME_MD(),
-		SJME_MP()),
+		SJME_MD(SJME_MD_STRING, SJME_MD_JAR_PACKAGE),
+		SJME_MP(SJME_MP_L, SJME_MP_L)),
+#if 0
 	SJME_NVM_MLE_DEFINE(list,
 		SJME_MD(),
 		SJME_MP()),
