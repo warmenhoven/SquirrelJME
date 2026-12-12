@@ -26,9 +26,28 @@
 
 /*--------------------------------------------------------------------------*/
 
+/** Tracker for overhead. */
+#define SJME_SNAPSHOT_OVERHEAD "<OVERHEAD>"
+
+sjme_errorCode sjme_nvm_snapshot_key(
+	sjme_attrInNotNull sjme_nvm_snapshot snapshot,
+	sjme_attrOutNotNull sjme_nvm_snapshot_location* outLocation,
+	sjme_attrInNotNull sjme_lpcstr inClass,
+	sjme_attrInNotNull sjme_lpcstr inMethodName,
+	sjme_attrInNotNull sjme_lpcstr inMethodType)
+{
+	if (snapshot == NULL || outLocation == NULL || inClass == NULL ||
+		inMethodName == NULL || inMethodType == NULL)
+		return SJME_ERROR_NULL_ARGUMENTS;
+	
+	sjme_todo("Impl?");
+	return sjme_error_notImplemented(0);
+}
+
 sjme_errorCode sjme_nvm_snapshot_new(
 	sjme_attrInNotNull sjme_alloc_pool allocPool,
 	sjme_attrInNullable const sjme_nal* nal,
+	sjme_attrInNullable sjme_nal_nanoTimeFunc nanoTime,
 	sjme_attrInNullable sjme_lpcstr inPath,
 	sjme_attrOutNotNull sjme_nvm_snapshot* outSnapshot)
 {
@@ -55,6 +74,8 @@ sjme_errorCode sjme_nvm_snapshot_new(
 	/* Setup base result. */
 	result->allocPool = allocPool;
 	result->nal = nal;
+	result->nanoTime = (nanoTime != NULL ? nanoTime : nal->nanoTime);
+	result->lock.read = &result->readLock;
 	
 	/* Resolve path for writing. */
 	if (sjme_error_is(error = sjme_path_parseYN(nal, &result->writePath,
@@ -147,9 +168,14 @@ sjme_errorCode sjme_nvm_snapshot_threadNew(
 		goto fail_alloc;
 	
 	/* Set thread details. */
+	result->nanoTime = snapshot->nanoTime;
 	result->threadId = inThreadId;
 	result->logicalId = sjme_atomic_ga(sjme_jint, &snapshot->nextLogicalId,
 		1);
+	
+	/* Phantom owner, for obtaining keys. */
+	sjme_atomic_s(sjme_nvm_snapshot, &result->owner,
+		snapshot);
 	
 	/* Set thread name, or use a default. */
 	if (inThreadName != NULL)
@@ -161,7 +187,7 @@ sjme_errorCode sjme_nvm_snapshot_threadNew(
 	result->threadName[SJME_BUF_SIZE_SYMBOL - 1] = '\0';
 	
 	/* Lock the snapshot. */
-	if (sjme_error_is(error = sjme_thread_spinLockGrab(&snapshot->lock)))
+	if (sjme_error_is(error = sjme_thread_rwLockGrabWrite(&snapshot->lock)))
 		goto fail_lock;
 	
 	/* Inject/grow the list as needed. */
@@ -171,7 +197,7 @@ sjme_errorCode sjme_nvm_snapshot_threadNew(
 		goto fail_inject;
 	
 	/* Release the lock. */
-	if (sjme_error_is(error = sjme_thread_spinLockRelease(&snapshot->lock,
+	if (sjme_error_is(error = sjme_thread_rwLockReleaseWrite(&snapshot->lock,
 		NULL)))
 		goto fail_unlock;
 	
@@ -181,7 +207,7 @@ sjme_errorCode sjme_nvm_snapshot_threadNew(
 	
 fail_inject:
 	/* Release lock before failing. */
-	sjme_thread_spinLockRelease(&snapshot->lock, NULL);
+	sjme_thread_rwLockReleaseWrite(&snapshot->lock, NULL);
 	
 fail_unlock:
 fail_lock:
