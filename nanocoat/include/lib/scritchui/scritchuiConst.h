@@ -117,7 +117,37 @@ typedef enum sjme_scritchui_uiType
 	SJME_SCRITCHUI_TYPE_WINDOW,
 	
 	/** The number of possible types. */
-	SJME_SCRITCHUI_NUM_UI_TYPES
+	SJME_SCRITCHUI_NUM_UI_TYPES,
+	
+	/** Menu that has children. */
+	SJME_SCRITCHUI_TYPE_MENU_HAS_CHILDREN = -1,
+	
+	/** Menu that has parent. */
+	SJME_SCRITCHUI_TYPE_MENU_HAS_PARENT = -2,
+	
+	/** Menu kind. */
+	SJME_SCRITCHUI_TYPE_MENU_KIND = -3,
+	
+	/** Label kind. */
+	SJME_SCRITCHUI_TYPE_LABEL = -4,
+	
+	/** Container kind. */
+	SJME_SCRITCHUI_TYPE_CONTAINER = -5,
+	
+	/** Component kind. */
+	SJME_SCRITCHUI_TYPE_COMPONENT = -6,
+	
+	/** Choice kind. */
+	SJME_SCRITCHUI_TYPE_CHOICE = -7,
+	
+	/** Paintable kind. */
+	SJME_SCRITCHUI_TYPE_PAINTABLE = -8,
+	
+	/** Viewport kind. */
+	SJME_SCRITCHUI_TYPE_VIEW = -9,
+	
+	/** Last pseudo type. */
+	SJME_SCRITCHUI_TYPE_NUM_PSEUDO = -10,
 } sjme_scritchui_uiType;
 
 /**
