@@ -503,16 +503,26 @@ SJME_NVM_BYTECODE_SLOW(MathBinaryLong)
 {
 	sjme_jvalueTyped a, b, result;
 	sjme_nvm_frame_gcCommit commit;
+	sjme_nvm_byteCode_mathBinaryFunc opId;
+	sjme_jboolean isShift;
 	SJME_NVM_BYTECODE_ENTRY;
 	
 	/* Clear the commit. */
 	memset(&commit, 0, sizeof(commit));
+	
+	/* Which operand is this? */
+	opId = SJME_NVM_BYTECODE_BINARY_MATH_TO_FUNC(id);
+	isShift = (opId == SJME_NVM_BYTECODE_MATH_SHL ||
+		opId == SJME_NVM_BYTECODE_MATH_SHR ||
+		opId == SJME_NVM_BYTECODE_MATH_USHR);
 
 	/* Read in both values. */
+	/* B may be an integer, if it is a shift. */
 	memset(&b, 0, sizeof(b));
 	memset(&a, 0, sizeof(a));
 	if (sjme_error_is(error = sjme_nvm_task_frameStackPop(inFrame,
-		SJME_JAVA_TYPE_ID_LONG, &commit, &b)))
+		(isShift ? SJME_JAVA_TYPE_ID_INTEGER :
+			SJME_JAVA_TYPE_ID_LONG), &commit, &b)))
 		return sjme_error_vmError(inFrame, error);
 	if (sjme_error_is(error = sjme_nvm_task_frameStackPop(inFrame,
 		SJME_JAVA_TYPE_ID_LONG, &commit, &a)))
@@ -523,34 +533,24 @@ SJME_NVM_BYTECODE_SLOW(MathBinaryLong)
 	switch (SJME_NVM_BYTECODE_BINARY_MATH_TO_FUNC(id))
 	{
 		case SJME_NVM_BYTECODE_MATH_SHL:
-#if defined(SJME_CONFIG_HAS_NO_JLONG_MATH)
+			/* Bitshifts here with 64-bit values is too compiler and */
+			/* architecture dependent, always do it in software. */
 			sjme_softLong_shl(&result.v.j,
-				&a.v.j, (sjme_jint)(b.v.j.part.lo & INT32_C(0x3FL)));
-#else
-			result.v.j.full = a.v.j.full << (b.v.j.full & 0x3FL);
-#endif
+				&a.v.j, (sjme_jint)(b.v.i & INT32_C(0x3FL)));
 			break;
 
 		case SJME_NVM_BYTECODE_MATH_SHR:
-#if defined(SJME_CONFIG_HAS_NO_JLONG_MATH)
+			/* Bitshifts here with 64-bit values is too compiler and */
+			/* architecture dependent, always do it in software. */
 			sjme_softLong_shr(&result.v.j,
-				&a.v.j, (sjme_jint)(b.v.j.part.lo & INT32_C(0x3FL)));
-#else
-			result.v.j.full = a.v.j.full >> (b.v.j.full & 0x3FL);
-#endif
+				&a.v.j, (sjme_jint)(b.v.i & INT32_C(0x3FL)));
 			break;
 
 		case SJME_NVM_BYTECODE_MATH_USHR:
-#if defined(SJME_CONFIG_HAS_NO_JLONG_MATH)
+			/* Bitshifts here with 64-bit values is too compiler and */
+			/* architecture dependent, always do it in software. */
 			sjme_softLong_ushr(&result.v.j,
-				&a.v.j, (sjme_jint)(b.v.j.part.lo & INT32_C(0x3FL)));
-#else
-			/* Reverse masking so that the entire operation happens */
-			/* purely with signed values. */
-			result.v.j.full = INT64_C(0x7FFFFFFF) >> (b.v.j.full & 0x3FL);
-			result.v.j.full = INT64_C(1) << (63 - (b.v.j.full & 0x3FL));
-			result.v.j.full &= a.v.j.full >> (b.v.j.full & 0x3FL);
-#endif
+				&a.v.j, (sjme_jint)(b.v.i & INT32_C(0x3FL)));
 			break;
 
 		case SJME_NVM_BYTECODE_MATH_AND:
