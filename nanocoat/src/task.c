@@ -212,6 +212,14 @@ sjme_errorCode sjme_nvm_task_commonClass(
 		case SJME_NVM_COMMON_CLASS:
 			commonName = "Ljava/lang/Class;";
 			break;
+		
+		case SJME_NVM_COMMON_ERROR:
+			commonName = "Ljava/lang/Error;";
+			break;
+		
+		case SJME_NVM_COMMON_EXCEPTION:
+			commonName = "Ljava/lang/Exception;";
+			break;
 			
 		case SJME_NVM_COMMON_EXCEPTION_ARITHMETIC:
 			commonName = "Ljava/lang/ArithmeticException;";
@@ -508,7 +516,10 @@ sjme_errorCode sjme_nvm_task_stackTraceStep(
 	sjme_attrInValue sjme_jint atPc,
 	sjme_attrInValue sjme_byteCode atIv)
 {
-		sjme_nvm_class_info info;
+	sjme_nvm_class_info info;
+	sjme_byteCode* rawCode;
+	sjme_byteCodeLine* lineNumbers;
+	sjme_jint atLine, checkLine;
 	
 	if (traceState == NULL || atClass == NULL || atCode == NULL)
 		return SJME_ERROR_NULL_ARGUMENTS;
@@ -530,7 +541,7 @@ sjme_errorCode sjme_nvm_task_stackTraceStep(
 			if (info->sourceFile != NULL)
 				sjme_emitB(" | IN %s (%s)",
 					sjme_charSeq_tempUtf(info->runtimeName->seq),
-					info->sourceFile);
+					sjme_charSeq_tempUtf(info->sourceFile->seq));
 			else
 				sjme_emitB(" | IN %s",
 					sjme_charSeq_tempUtf(info->runtimeName->seq));
@@ -540,25 +551,53 @@ sjme_errorCode sjme_nvm_task_stackTraceStep(
 		else
 			sjme_emitB(" | IN <VIRTUAL CLASS>");
 	}
-
-	/* Print method trace. */
-	/*  |- .whatever:(Lboop;)V @0h (:181 INVOKEINTERFACE@15) */
+	
+	/* Get raw code and source lines, if available. */
+	rawCode = (atCode != NULL ? atCode->rawCode : NULL);
+	lineNumbers = (atCode != NULL ? atCode->lineNumbers : NULL);
+	
+	/* Determine trace details. */
 	traceState->nowCode = atCode;
-	traceState->nowMethod = (traceState->nowCode != NULL ?
+	traceState->nowMethod = (atCode != NULL ?
 		sjme_atomic_g(sjme_nvm_class_methodInfo, &atCode->inMethod) : NULL);
 	traceState->pc = atPc;
 	traceState->instructionId = (atIv != 0 ? atIv :
-		(traceState->nowCode != NULL && traceState->pc >= 0 &&
-			traceState->pc < traceState->nowCode->rawCodeLen ?
-			traceState->nowCode->rawCode[traceState->pc] & 0xFF : -1));
-	if (traceState->nowCode == NULL || traceState->nowMethod == NULL)
+		(atCode != NULL && traceState->pc >= 0 &&
+			traceState->pc < atCode->rawCodeLen ?
+			atCode->rawCode[traceState->pc] & 0xFF : -1));
+	
+	/* Resolve the source line, if possible. */
+	/* Naturally, if the PC is out of range then ignore. */
+	traceState->sourceLine = -1;
+	if (atCode != NULL && lineNumbers != NULL && atPc >= 0 && 
+		atPc < atCode->rawCodeLen)
+	{
+		/* Getting the source line is a backwards scan from the PC */
+		/* address, we just return the one we find first. */
+		for (atLine = atPc; atLine >= 0; atLine--)
+		{
+			/* Negative line numbers mean that there is no line */
+			/* number assigned for this address. */
+			checkLine = lineNumbers[atLine];
+			if (checkLine < 0)
+				continue;
+			
+			/* Otherwise, we just use this line and stop. */
+			traceState->sourceLine = checkLine;
+			break;
+		}
+	}
+	
+	/* Print method trace. */
+	/*  |- .whatever:(Lboop;)V @0h (:181 INVOKEINTERFACE@15) */
+	if (atCode == NULL || traceState->nowMethod == NULL)
 		sjme_emitB(" | <PURE VIRTUAL>");
 	else
 		sjme_emitB(" | .%s:%s @%xh (:%d %s@%d)",
 			sjme_charSeq_tempUtf(traceState->nowMethod->name->seq),
 			sjme_charSeq_tempUtf(traceState->nowMethod->type->seq),
 			traceState->pc,
-			(traceState->sourceLine > 0 ? traceState->sourceLine : -1),
+			(traceState->sourceLine >= 0 ? traceState->sourceLine : -1),
 			sjme_nvm_byteCode_names[traceState->instructionId & 0xFF],
 			traceState->pc);
 
@@ -683,8 +722,8 @@ sjme_errorCode sjme_nvm_task_stackTraceThrowable(
 					&inThrowable->object.isClass)->fieldName));
 
 	/* There may be trace points in this. */
-	pointArray = (sjme_jarray)sjme_atomic_g(sjme_intPointer, 
-		&inThrowable->object.special);
+	pointArray = sjme_atomic_g(sjme_jarray, 
+		&inThrowable->stackTrace);
 	if (pointArray != NULL)
 	{
 		/* Not an array? */
