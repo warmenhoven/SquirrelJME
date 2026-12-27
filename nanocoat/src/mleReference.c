@@ -16,6 +16,7 @@
 	#define SJME_NVM_MLE_SHELF ReferenceShelf
 #pragma endregion(mleInfo)
 
+#pragma region(weakInit)
 SJME_NVM_MLE_FUNCTION_DECL(weakInit)
 {
 	sjme_errorCode error;
@@ -71,7 +72,17 @@ fail_beenInit:
 	sjme_thread_spinLockRelease(&weak->object.common.lock, NULL);
 	return SJME_ERROR_MLE_CALL;
 }
+#pragma endregion(weakInit)
 
+#pragma region(weakIsEnqueued)
+SJME_NVM_MLE_FUNCTION_DECL(weakIsEnqueued)
+{
+	sjme_todo("Impl?");
+	return sjme_error_notImplemented(0);
+}
+#pragma endregion(weakIsEnqueued)
+
+#pragma region(weakGet)
 SJME_NVM_MLE_FUNCTION_DECL(weakGet)
 {
 	sjme_errorCode error;
@@ -138,6 +149,7 @@ SJME_NVM_MLE_FUNCTION_DECL(weakGet)
 	/* Success! */
 	return SJME_ERROR_NONE;
 }
+#pragma endregion(weakGet)
 
 SJME_NVM_MLE_SHELF_DECLARE(ReferenceShelf) =
 {

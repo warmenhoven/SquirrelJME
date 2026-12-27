@@ -226,9 +226,11 @@ extern "C"
 	const sjme_nvm_mleShelf SJME_NVM_MLE_SHELF_NAME(what)[]
 
 extern SJME_NVM_MLE_SHELF_DECLARE(AtomicShelf);
+extern SJME_NVM_MLE_SHELF_DECLARE(AudioStreamShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(DebugShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(JarPackageShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(MathShelf);
+extern SJME_NVM_MLE_SHELF_DECLARE(MathAccelShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(MidiShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(NativeArchiveShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(NativeScritchUIShelf);
@@ -238,6 +240,7 @@ extern SJME_NVM_MLE_SHELF_DECLARE(PencilShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(ReferenceShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(ReflectionShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(RuntimeShelf);
+extern SJME_NVM_MLE_SHELF_DECLARE(SocketShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(StringShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(TaskShelf);
 extern SJME_NVM_MLE_SHELF_DECLARE(TerminalShelf);

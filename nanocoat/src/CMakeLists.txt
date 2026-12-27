@@ -46,9 +46,11 @@ squirreljme_multilib_add_library(Core
 	misc.c
 	mle.c
 	mleAtomic.c
+	mleAudio.c
 	mleDebug.c
 	mleJarPackage.c
 	mleMath.c
+	mleMathAccel.c
 	mleMidi.c
 	mleNativeArchive.c
 	mleObject.c
@@ -59,6 +61,7 @@ squirreljme_multilib_add_library(Core
 	mleRuntime.c
 	mleScritchUi.c
 	mleScritchUiProxy.c
+	mleSocket.c
 	mleString.c
 	mleTask.c
 	mleTerminal.c
