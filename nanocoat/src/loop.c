@@ -66,9 +66,6 @@ typedef struct sjme_nvm_loopTickState
 	/** Is this an explicit thread? */
 	sjme_jboolean isExplicit;
 	
-	/** The pushed exception and/or return value. */
-	sjme_jvalueTyped push;
-	
 	/** The task this is in. */
 	sjme_nvm_task inTask;
 	
@@ -579,12 +576,16 @@ sjme_errorCode sjme_nvm_loop_tickThread(
 {
 	sjme_errorCode error, success;
 	sjme_nvm_loopTickState lts;
+	sjme_nvm inState;
 	
 	if (inThread == NULL)
 		return SJME_ERROR_NULL_ARGUMENTS;
 
 	if ((maxTics < -1 && maxTics != INT32_MIN) || minFrameLevel < -1)
 		return SJME_ERROR_INVALID_ARGUMENT;
+	
+	/* Recover state. */
+	inState = SJME_T_S(inThread);
 	
 	/* Reset the tick state. */
 	memset(&lts, 0, sizeof(lts));
@@ -734,6 +735,21 @@ sjme_errorCode sjme_nvm_loop_tickThread(
 			error = SJME_ERROR_INVALID_INSTRUCTION;
 			goto fail_any;
 		}
+		
+		/* Increment the global instruction clock. */
+		/* This is generally used to detect total stalls/deadlocks. */
+#if defined(SJME_CONFIG_HAS_JLONG_ATOMIC)
+		sjme_atomic_ga(sjme_jlongNative, 
+			&inState->globals.instructionClock, 1);
+#else
+		/* -1 is the highest unsigned integer value, hence if we are the one */
+		/* who incremented at this value then we know we are the one to */
+		/* overflow the clock. */
+		if (-1 == sjme_atomic_ga(sjme_jint,
+			&inState->globals.instructionClock, 1))
+			sjme_atomic_ga(sjme_jint, 
+				&inState->globals.instructionClockHi, 1);
+#endif
 
 		/* The instruction should be valid for the LUT. */
 		lts.lutFunc = (*lts.lut)[lts.iv];
@@ -806,8 +822,10 @@ skip_thrown:
 			
 			/* Find exception handler to jump to. */
 			lts.handled = SJME_JNI_FALSE;
+			memset(&lts.commit, 0, sizeof(lts.commit));
 			if (sjme_error_is(error = sjme_nvm_task_frameHandler(
-				lts.currentFrame, lts.tossed, &lts.handled, &lts.pcNew)))
+				lts.currentFrame, lts.tossed, &lts.handled, &lts.pcNew,
+				&lts.commit)))
 				goto fail_any;
 
 			/* If handled, we need to prepare for the handler. */
@@ -820,34 +838,15 @@ skip_thrown:
 
 				/* Clear the tossed level. */
 				sjme_atomic_s(sjme_jint, &inThread->tossedLevel, -1);
-
-				/* Clear the stack. */
-				memset(&lts.commit, 0, sizeof(lts.commit));
-				if (sjme_error_is(error = sjme_nvm_task_frameStackClear(
-					lts.currentFrame, &lts.commit)))
-					goto fail_any;
-
-				/* Push the exception to the stack. */
-				memset(&lts.push, 0, sizeof(lts.push));
-				lts.push.t = SJME_JAVA_TYPE_ID_OBJECT;
-				lts.push.v.l = lts.tossed;
-				if (sjme_error_is(error = sjme_nvm_task_frameStackPush(
-					lts.currentFrame, &lts.commit, &lts.push)))
-					goto fail_any;
-
+				
 				/* Lower the count as it is now on the stack and will now be */
 				/* gone from tossed. */
 				if (sjme_error_is(error = sjme_nvm_instance_countDown(
 					lts.tossed)))
-					goto fail_any;
+					return sjme_error_vmError(lts.currentFrame, error);
 				
 				/* Clear tossed. */
 				lts.tossed = NULL;
-				
-				/* Commit GC. */
-				if (sjme_error_is(error = sjme_nvm_task_frameCommit(
-					lts.currentFrame, &lts.commit)))
-					return sjme_error_vmError(lts.currentFrame, error);
 			}
 
 			/* If not handled, pop the frame so we put the exception onto */
