@@ -62,6 +62,9 @@ struct sjme_jobjectBase
 	/** The identity hashcode. */
 	sjme_jint identityHash;
 	
+	/** The allocation size of this object. */
+	sjme_jint allocSize;
+	
 	/** The current class that this is. */
 	sjme_nonCyclic(sjme_jclass) isClass;
 
@@ -316,6 +319,9 @@ struct sjme_jclassBase
 
 	/** Static field data chunk. */
 	sjme_pointer staticChunk;
+	
+	/** The length of the static chunk. */
+	sjme_jint staticChunkLen;
 
 	/** The number of dimensions for this array type. */
 	sjme_atomic(sjme_jint) numDimensions;
@@ -647,10 +653,10 @@ sjme_errorCode sjme_nvm_instance_monitorIsOwner(
  * @param componentType The component type of the array.
  * @param arrayLength The length of the array to allocate.
  * @return Any resultant error, if any.
- * @throws SJME_ERROR_INVALID_ARGUMENT ...?
- * @throws SJME_ERROR_NEGATIVE_ARRAY_SIZE ...?
- * @throws SJME_ERROR_NULL_ARGUMENTS ...?
- * @throws SJME_ERROR_TOO_LARGE ...?
+ * @throws SJME_ERROR_INVALID_ARGUMENT If the array type is void.
+ * @throws SJME_ERROR_NEGATIVE_ARRAY_SIZE If the array length is negative.
+ * @throws SJME_ERROR_NULL_ARGUMENTS On null arguments.
+ * @throws SJME_ERROR_TOO_LARGE If the array is too large.
  * @since 2025/03/17
  */
 sjme_errorCode sjme_nvm_instance_objectArrayNewR(
